@@ -1,0 +1,29 @@
+REM APP: БЛИЦ-ВИКТОРИНА
+REM Три вопроса на экране консоли. За ответ до сигнала — одно очко.
+REM Created on: Dec 2, 2026
+REM Author: MIF
+CLS
+PRINT БЛИЦ-ВИКТОРИНА
+PRINT СЧИТАЙ ВЕРНЫЕ ОТВЕТЫ
+DELAY 2500
+CLS
+PRINT 1. СКОЛЬКО НОГ У ПАУКА?
+DELAY 4000
+BEEP 900 180
+PRINT ОТВЕТ: ВОСЕМЬ
+DELAY 2300
+CLS
+PRINT 2. СКОЛЬКО СЕКУНД В МИНУТЕ?
+DELAY 4000
+BEEP 900 180
+PRINT ОТВЕТ: ШЕСТЬДЕСЯТ
+DELAY 2300
+CLS
+PRINT 3. СКОЛЬКО СТОРОН У КУБА?
+DELAY 4000
+BEEP 900 180
+PRINT ОТВЕТ: ШЕСТЬ
+DELAY 2300
+CLS
+PRINT КОНЕЦ. ТВОЙ СЧЁТ ОТ 0 ДО 3
+DELAY 3500
