@@ -9,6 +9,28 @@ local digits={0,0,5,0,0,1,0,0}
 local w=dev.width()
 local bg=dev.rgb(13,21,32)
 local cyan=dev.rgb(90,240,217)
+-- Форматирование без %f/%g: работает и с облегчённой библиотекой STM32.
+local function number_text(value)
+  if value~=value or math.abs(value)==math.huge then return "ОШИБКА" end
+  if value==0 then return "0" end
+  local sign=value<0 and "-" or ""
+  local magnitude,exp=math.abs(value),0
+  while magnitude>=10 do magnitude=magnitude/10;exp=exp+1 end
+  while magnitude<1 do magnitude=magnitude*10;exp=exp-1 end
+  local scaled=math.floor(magnitude*100000+.5)
+  if scaled>=1000000 then scaled=100000;exp=exp+1 end
+  local digits=("%06d"):format(scaled)
+  if exp>=6 or exp< -3 then
+    local mantissa=(digits:sub(1,1).."."..digits:sub(2)):gsub("0+$",""):gsub("%.$","")
+    return sign..mantissa.."e"..exp
+  end
+  local split=exp+1
+  if split<=0 then digits="0."..string.rep("0",-split)..digits
+  elseif split<#digits then digits=digits:sub(1,split).."."..digits:sub(split+1) end
+  if digits:find(".",1,true) then digits=digits:gsub("0+$",""):gsub("%.$","") end
+  return sign..digits
+end
+
 local function value(i)
   return (digits[i]*1000+digits[i+1]*100+digits[i+2]*10+digits[i+3])/10
 end
@@ -27,7 +49,7 @@ local function draw()
   local a,b=value(1),value(5)
   local v=(mode==2) and a*b or (b~=0 and a/b or nil)
   dev.print(5,75,f[2],cyan,bg,dev.FONT_SMALL)
-  dev.print(5,90,v and ("%.5g %s"):format(v,f[3]) or "ДЕЛЕНИЕ НА НОЛЬ",dev.WHITE,bg,dev.FONT_SMALL)
+  dev.print(5,90,v and (number_text(v).." "..f[3]) or "ДЕЛЕНИЕ НА НОЛЬ",dev.WHITE,bg,dev.FONT_SMALL)
 end
 
 dev.cls(bg)

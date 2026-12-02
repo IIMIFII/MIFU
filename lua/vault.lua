@@ -20,8 +20,8 @@ local sky,floor=dev.rgb(13,20,42),dev.rgb(33,22,44)
 local ink,accent=dev.rgb(6,10,20),dev.rgb(117,239,255)
 local x,y,angle=2.5,2.5,0
 local count=0
-local columns=math.min(96,w//3)
-local step=w//columns
+local step=w>=300 and 8 or 5
+local columns=(w+step-1)//step
 local pi=math.pi
 local old={}
 local shade={}
@@ -34,38 +34,64 @@ end
 
 local function cast(a)
   local dx,dy=math.cos(a),math.sin(a)
-  local g={}
-  for i=1,130 do
-    local d=i*.065
-    local tile=at(x+dx*d,y+dy*d)
-    if tile=="#" then return d,g end
-    if tile=="B" or tile=="E" then
-      local cx,cy=math.floor(x+dx*d)+.5,math.floor(y+dy*d)+.5
-      local ax,ay=x+dx*d-cx,y+dy*d-cy
-      if not g.d and ax*ax+ay*ay<.055 then g={d=d,tile=tile} end
+  local mx,my=math.floor(x),math.floor(y)
+  local sx,sy=dx<0 and -1 or 1,dy<0 and -1 or 1
+  local dtX,dtY=1/math.max(math.abs(dx),.00001),1/math.max(math.abs(dy),.00001)
+  local nextX=(sx<0 and x-mx or mx+1-x)*dtX
+  local nextY=(sy<0 and y-my or my+1-y)*dtY
+  local d,light,kind=0,nil,nil
+  for _=1,20 do
+    local cell=map[my] and map[my][mx] or "#"
+    if cell=="#" then return math.max(.08,d),light,kind end
+    if not light and (cell=="B" or cell=="E") then
+      local ax,ay=mx+.5-x,my+.5-y
+      local toward=ax*dx+ay*dy
+      if toward>0 and math.abs(ax*dy-ay*dx)<.24 then light,kind=toward,cell end
     end
+    if nextX<nextY then d=nextX;nextX=nextX+dtX;mx=mx+sx
+    else d=nextY;nextY=nextY+dtY;my=my+sy end
   end
-  return 8,g
+  return 8,light,kind
 end
 
+local battery_color,exit_color=dev.rgb(96,255,158),dev.rgb(255,144,82)
+local function band_color(y,t,b,lt,lb,wall,glow)
+  if y>=lt and y<lb then return glow end
+  if y<t then return sky end
+  if y>=b then return floor end
+  return wall
+end
 local function render()
+  local mid=view_h//2
   for i=0,columns-1 do
     local offset=((i+.5)/columns-.5)*1.12
-    local d,light=cast(angle+offset)
-    local half=math.min(view_h//2,math.floor(view_h*.43/(d*math.cos(offset))))
+    local d,light,kind=cast(angle+offset)
+    local half=math.max(1,math.min(mid,math.floor(view_h*.43/(d*math.cos(offset)))))
     local level=math.max(0,math.min(15,math.floor(16-d*4)))
-    local adj=d
-    local lt=light.d and math.max(1,math.min(view_h//3,math.floor(view_h*.13/light.d))) or 0
-    local color=light.tile=="B" and dev.rgb(96,255,158) or dev.rgb(255,144,82)
-    local prior=old[i]
-    if not prior or prior[1]~=half or prior[2]~=level or prior[3]~=lt or prior[4]~=color then
+    local t,b=mid-half,mid+half
+    local lt,lb,glow=0,0,0
+    if light and light<d then
+      local size=math.max(1,math.min(view_h//4,math.floor(view_h*.13/light)))
+      lt,lb=mid+half//3-size,mid+half//3+size
+      glow=kind=="B" and battery_color or exit_color
+    end
+    local prev=old[i]
+    if not prev or prev[1]~=t or prev[2]~=b or prev[3]~=lt or prev[4]~=lb or prev[5]~=shade[level] or prev[6]~=glow then
       local sx=i*step
-      local mid=view_h//2
-      if mid>half then dev.rect(sx,0,step,mid-half,sky,true) end
-      dev.rect(sx,mid-half,step,2*half,shade[level],true)
-      if mid+half<view_h then dev.rect(sx,mid+half,step,view_h-mid-half,floor,true) end
-      if lt>0 and light.d<adj then dev.rect(sx,mid+half//3-lt,step,lt*2,color,true) end
-      old[i]={half,level,lt,color}
+      local width=math.min(step,w-sx)
+      local cuts={0,t,b,lt,lb,view_h}
+      if prev then for k=1,4 do cuts[#cuts+1]=prev[k] end end
+      table.sort(cuts)
+      for k=1,#cuts-1 do
+        local y0,y1=cuts[k],cuts[k+1]
+        if y1>y0 then
+          local color=band_color(y0,t,b,lt,lb,shade[level],glow)
+          if not prev or color~=band_color(y0,table.unpack(prev)) then
+            dev.rect(sx,y0,width,y1-y0,color,true)
+          end
+        end
+      end
+      old[i]={t,b,lt,lb,shade[level],glow}
     end
   end
 end
@@ -80,14 +106,24 @@ dev.cls(ink); status(); render()
 dev.flush_buttons()
 while true do
   if dev.btn(dev.BTN_BACK) then dev.exit() end
+  local turn=dev.btn(dev.BTN_LEFT) and -1 or (dev.btn(dev.BTN_RIGHT) and 1 or 0)
+  if turn~=0 then
+    for _=1,3 do
+      angle=(angle+turn*pi/12)%(2*pi)
+      render()
+      dev.delay(10)
+    end
+  end
   local dirty=false
-  if dev.btn(dev.BTN_LEFT) then angle=(angle-pi/4)%(2*pi); dirty=true end
-  if dev.btn(dev.BTN_RIGHT) then angle=(angle+pi/4)%(2*pi); dirty=true end
   local direction=dev.btn(dev.BTN_UP) and 1 or (dev.btn(dev.BTN_DOWN) and -1 or 0)
   if direction~=0 then
-    local dx,dy=.48*direction*math.cos(angle),.48*direction*math.sin(angle)
-    if at(x+dx,y)~="#" then x=x+dx; dirty=true end
-    if at(x,y+dy)~="#" then y=y+dy; dirty=true end
+    local dx,dy=.16*direction*math.cos(angle),.16*direction*math.sin(angle)
+    for _=1,3 do
+      dirty=false
+      if math.abs(dx)>.00001 and at(x+dx,y)~="#" then x=x+dx; dirty=true end
+      if math.abs(dy)>.00001 and at(x,y+dy)~="#" then y=y+dy; dirty=true end
+      if dirty then render(); dev.delay(10) end
+    end
     local tile=at(x,y)
     if tile=="B" then
       map[math.floor(y)][math.floor(x)]="."
@@ -99,8 +135,8 @@ while true do
         while not dev.btn(dev.BTN_BACK) do dev.delay(12) end
         dev.exit()
       else status("НУЖНЫ 3 БАТАРЕИ") end
-    else status() end
+    end
+    if tile=="B" then render() end
   end
-  if dirty then render() end
   dev.delay(10)
 end

@@ -21,10 +21,29 @@ local function display()
   local label=(op and op.."  " or "")..text
   dev.print(5,18,label:sub(1,(w-10)//7),dev.CYAN,bg,dev.FONT_SMALL)
 end
-local function result(value)
-  if value~=value or math.abs(value)==math.huge then text="ОШИБКА"
-  else text=("%.10g"):format(value) end
+-- Форматирование без %f/%g: работает и с облегчённой библиотекой STM32.
+local function number_text(value)
+  if value~=value or math.abs(value)==math.huge then return "ОШИБКА" end
+  if value==0 then return "0" end
+  local sign=value<0 and "-" or ""
+  local magnitude,exp=math.abs(value),0
+  while magnitude>=10 do magnitude=magnitude/10;exp=exp+1 end
+  while magnitude<1 do magnitude=magnitude*10;exp=exp-1 end
+  local scaled=math.floor(magnitude*100000+.5)
+  if scaled>=1000000 then scaled=100000;exp=exp+1 end
+  local digits=("%06d"):format(scaled)
+  if exp>=6 or exp< -3 then
+    local mantissa=(digits:sub(1,1).."."..digits:sub(2)):gsub("0+$",""):gsub("%.$","")
+    return sign..mantissa.."e"..exp
+  end
+  local split=exp+1
+  if split<=0 then digits="0."..string.rep("0",-split)..digits
+  elseif split<#digits then digits=digits:sub(1,split).."."..digits:sub(split+1) end
+  if digits:find(".",1,true) then digits=digits:gsub("0+$",""):gsub("%.$","") end
+  return sign..digits
 end
+
+local function result(value) text=number_text(value) end
 local function apply(a,b,operator)
   a,b=a+0.0,b+0.0
   if operator=="+" then return a+b end

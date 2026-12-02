@@ -22,6 +22,28 @@ local mode,pos,chars=1,1,{}
 local bg=dev.rgb(13,21,32)
 local ink,accent=dev.WHITE,dev.rgb(83,234,201)
 local w=dev.width()
+-- Форматирование без %f/%g: работает и с облегчённой библиотекой STM32.
+local function number_text(value)
+  if value~=value or math.abs(value)==math.huge then return "ОШИБКА" end
+  if value==0 then return "0" end
+  local sign=value<0 and "-" or ""
+  local magnitude,exp=math.abs(value),0
+  while magnitude>=10 do magnitude=magnitude/10;exp=exp+1 end
+  while magnitude<1 do magnitude=magnitude*10;exp=exp-1 end
+  local scaled=math.floor(magnitude*100000+.5)
+  if scaled>=1000000 then scaled=100000;exp=exp+1 end
+  local digits=("%06d"):format(scaled)
+  if exp>=6 or exp< -3 then
+    local mantissa=(digits:sub(1,1).."."..digits:sub(2)):gsub("0+$",""):gsub("%.$","")
+    return sign..mantissa.."e"..exp
+  end
+  local split=exp+1
+  if split<=0 then digits="0."..string.rep("0",-split)..digits
+  elseif split<#digits then digits=digits:sub(1,split).."."..digits:sub(split+1) end
+  if digits:find(".",1,true) then digits=digits:gsub("0+$",""):gsub("%.$","") end
+  return sign..digits
+end
+
 local function decode(code)
   if mode==3 then
     local n=e96[tonumber(code:sub(1,2)) or 0]
@@ -55,7 +77,7 @@ local function row()
     elseif n>=1e6 then n,unit=n/1e6,"МОМ"
     elseif n>=1e3 then n,unit=n/1e3,"КОМ" end
   end
-  dev.print(6,74,n and ("%.5g %s"):format(n,unit) or "НЕВЕРНЫЙ КОД",ink,bg,dev.FONT_SMALL)
+  dev.print(6,74,n and (number_text(n).." "..unit) or "НЕВЕРНЫЙ КОД",ink,bg,dev.FONT_SMALL)
 end
 local function edit(d)
   local alphabet=modes[mode][2]
