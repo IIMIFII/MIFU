@@ -1,0 +1,74 @@
+REM APP: СОНАР
+REM Запоминайте маршрут на экране и сверяйте ответ после сигнала.
+REM Created on: Dec 2, 2026
+REM Author: MIF
+CLS
+PRINT СОНАР: ЗАПОМНИ МАРШРУТ
+PRINT СЧИТАЙ ВЕРНЫЕ РАУНДЫ
+BEEP 700 160
+DELAY 2400
+CLS
+PRINT РАУНД 1
+PRINT  [A]---[*]---[C]---[D]
+BEEP 600 110
+DELAY 700
+CLS
+PRINT РАУНД 1
+PRINT  [A]---[B]---[C]---[*]
+BEEP 900 110
+DELAY 700
+CLS
+PRINT ГДЕ БЫЛ СИГНАЛ?
+DELAY 2900
+PRINT ОТВЕТ: B - D
+DELAY 2000
+CLS
+PRINT РАУНД 2
+PRINT  [*]---[B]---[C]---[D]
+BEEP 540 110
+DELAY 660
+CLS
+PRINT РАУНД 2
+PRINT  [A]---[B]---[*]---[D]
+BEEP 820 110
+DELAY 660
+CLS
+PRINT РАУНД 2
+PRINT  [A]---[*]---[C]---[D]
+BEEP 620 110
+DELAY 660
+CLS
+PRINT ГДЕ БЫЛ СИГНАЛ?
+DELAY 3200
+PRINT ОТВЕТ: A - C - B
+DELAY 2000
+CLS
+PRINT РАУНД 3
+PRINT  [A]---[B]---[C]---[*]
+BEEP 920 100
+DELAY 560
+CLS
+PRINT РАУНД 3
+PRINT  [A]---[*]---[C]---[D]
+BEEP 620 100
+DELAY 560
+CLS
+PRINT РАУНД 3
+PRINT  [*]---[B]---[C]---[D]
+BEEP 500 100
+DELAY 560
+CLS
+PRINT РАУНД 3
+PRINT  [A]---[B]---[*]---[D]
+BEEP 780 100
+DELAY 560
+CLS
+PRINT ГДЕ БЫЛ СИГНАЛ?
+DELAY 3500
+PRINT ОТВЕТ: D - B - A - C
+DELAY 3400
+CLS
+PRINT СЕАНС ЗАВЕРШЁН
+PRINT СКОЛЬКО ИЗ 3 РАУНДОВ?
+BEEP 950 180
+DELAY 3000
