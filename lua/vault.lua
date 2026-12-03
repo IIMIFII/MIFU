@@ -2,6 +2,7 @@
 -- От первого лица: найдите три батареи и вернитесь к выходу.
 -- Created on: Dec 2, 2026
 -- Author: MIF
+-- Изменено: Dec 3, 2026, MIF — постоянный кэш полос без выделений на кадр.
 
 local map={
  "# # # # # # # # #",
@@ -24,6 +25,8 @@ local step=w>=300 and 8 or 5
 local columns=(w+step-1)//step
 local pi=math.pi
 local old={}
+local cuts={0,0,0,0,0,0,0,0,0,0}
+for i=1,columns*6 do old[i]=-1 end
 local shade={}
 for i=0,15 do shade[i]=dev.rgb(23+i*7,31+i*8,53+i*10) end
 
@@ -75,23 +78,25 @@ local function render()
       lt,lb=mid+half//3-size,mid+half//3+size
       glow=kind=="B" and battery_color or exit_color
     end
-    local prev=old[i]
-    if not prev or prev[1]~=t or prev[2]~=b or prev[3]~=lt or prev[4]~=lb or prev[5]~=shade[level] or prev[6]~=glow then
+    local p=i*6
+    local pt,pb,plt,plb,pwall,pglow=old[p+1],old[p+2],old[p+3],old[p+4],old[p+5],old[p+6]
+    local wall=shade[level]
+    if pt~=t or pb~=b or plt~=lt or plb~=lb or pwall~=wall or pglow~=glow then
       local sx=i*step
       local width=math.min(step,w-sx)
-      local cuts={0,t,b,lt,lb,view_h}
-      if prev then for k=1,4 do cuts[#cuts+1]=prev[k] end end
+      cuts[1],cuts[2],cuts[3],cuts[4],cuts[5],cuts[6]=0,t,b,lt,lb,view_h
+      cuts[7],cuts[8],cuts[9],cuts[10]=math.max(0,pt),math.max(0,pb),math.max(0,plt),math.max(0,plb)
       table.sort(cuts)
-      for k=1,#cuts-1 do
+      for k=1,9 do
         local y0,y1=cuts[k],cuts[k+1]
         if y1>y0 then
-          local color=band_color(y0,t,b,lt,lb,shade[level],glow)
-          if not prev or color~=band_color(y0,table.unpack(prev)) then
+          local color=band_color(y0,t,b,lt,lb,wall,glow)
+          if pt<0 or color~=band_color(y0,pt,pb,plt,plb,pwall,pglow) then
             dev.rect(sx,y0,width,y1-y0,color,true)
           end
         end
       end
-      old[i]={t,b,lt,lb,shade[level],glow}
+      old[p+1],old[p+2],old[p+3],old[p+4],old[p+5],old[p+6]=t,b,lt,lb,wall,glow
     end
   end
 end
