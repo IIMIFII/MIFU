@@ -2,6 +2,7 @@
 -- Доставьте 12 контейнеров. ВВЕРХ/ВНИЗ — манёвр, НАЗАД — выход.
 -- Created on: Dec 2, 2026
 -- Author: MIF
+-- Изменено: Dec 3, 2026, MIF — отдельное обновление груза, корпуса и изменившихся клеток.
 
 local tile, top = 14, 33
 local w, h = dev.width(), dev.height()
@@ -37,6 +38,9 @@ for key, shape in pairs(art) do
   end
 end
 local grid, drawn, player, lives, score, turns, flash, last
+local shown_score, shown_lives
+local dirty_x,dirty_y={},{}
+local dirty_n=0
 local ship_x=2
 local function cell(x,y)
   local kind=grid[y][x]
@@ -46,15 +50,36 @@ local function cell(x,y)
   dev.blit(left+(x-1)*tile,top+(y-1)*tile,tile,tile,pixels[kind..((x+y*3)%4)])
 end
 
+local function write_cell(x,y,kind)
+  if grid[y][x]==kind then return end
+  grid[y][x]=kind
+  dirty_n=dirty_n+1
+  dirty_x[dirty_n],dirty_y[dirty_n]=x,y
+end
+
+local function flush_cells()
+  for i=1,dirty_n do cell(dirty_x[i],dirty_y[i]) end
+  dirty_n=0
+end
+
 local function hud()
-  dev.rect(5,18,w-10,13,bg,true)
-  dev.print(6,19,("ГРУЗ %02d/12  КОРПУС %d/3"):format(score,lives),colors.G,bg,dev.FONT_SMALL)
+  local life_x=w>=170 and 91 or 81
+  if score~=shown_score then
+    dev.rect(5,18,life_x-5,13,bg,true)
+    dev.print(6,19,("ГРУЗ %02d/12"):format(score),colors.G,bg,dev.FONT_SMALL)
+    shown_score=score
+  end
+  if lives~=shown_lives then
+    dev.rect(life_x,18,w-life_x-3,13,bg,true)
+    dev.print(life_x+1,19,("КОРП %d/3"):format(lives),colors.G,bg,dev.FONT_SMALL)
+    shown_lives=lives
+  end
 end
 
 local function collision()
   local item=grid[player][ship_x]
   if item=="empty" then return end
-  grid[player][ship_x]="empty"
+  write_cell(ship_x,player,"empty")
   if item=="cargo" then
     score=score+1
     dev.beep(1500,45)
@@ -69,6 +94,8 @@ end
 
 local function begin()
   grid,drawn={},{}
+  shown_score,shown_lives=nil,nil
+  dirty_n=0
   player,lives,score,turns,flash=(rows+1)//2,3,0,0,0
   dev.cls(bg)
   dev.print(6,2,"КОСМОКУРЬЕР",colors.c,bg,dev.FONT_SMALL)
@@ -89,6 +116,7 @@ local function move(d)
   collision()
   cell(ship_x,old)
   cell(ship_x,player)
+  flush_cells()
 end
 
 math.randomseed(dev.millis())
@@ -112,15 +140,15 @@ while true do
     last=now
     turns=turns+1
     for y=1,rows do
-      for x=1,cols-1 do grid[y][x]=grid[y][x+1] end
-      grid[y][cols]="empty"
+      for x=1,cols-1 do write_cell(x,y,grid[y][x+1]) end
+      write_cell(cols,y,"empty")
     end
     local row=math.random(rows)
-    if turns%4==0 then grid[row][cols]="cargo"
-    elseif turns%2==0 then grid[row][cols]="rock" end
-    if turns%6==0 then grid[row%rows+1][cols]="rock" end
+    if turns%4==0 then write_cell(cols,row,"cargo")
+    elseif turns%2==0 then write_cell(cols,row,"rock") end
+    if turns%6==0 then write_cell(cols,row%rows+1,"rock") end
     collision()
-    for y=1,rows do for x=1,cols do cell(x,y) end end
+    flush_cells()
   end
   if flash>0 and now>=flash then
     dev.rect(left-2,top-2,cols*tile+4,rows*tile+4,bg,false)
